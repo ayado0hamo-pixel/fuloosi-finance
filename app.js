@@ -144,6 +144,7 @@ function render() {
 }
 
 function renderAccounts() {
+  const debtTotals = FuloosiCore.debtNet(null, state.debt_entries);
   document.getElementById('accountList').innerHTML = CURRENCIES.map(currency => `
     <h3>${labels[currency]}</h3>
     ${state.accounts.filter(account => account.currency === currency).map(account => {
@@ -161,7 +162,14 @@ function renderAccounts() {
         </div>
       </div>
       `;
-    }).join('') || '<small>لا توجد حسابات</small>'}
+    }).join('') || '<small>لا توجد حسابات بهذه العملة</small>'}
+    <div class="item debt-wallet-row">
+      <div><b>🤝 ديون الشباب</b><br><small>${currency} · ${debtTotals[currency] > 0 ? 'إلك' : debtTotals[currency] < 0 ? 'عليك' : 'ماكو دين مفتوح'}</small></div>
+      <div style="text-align:left">
+        <strong class="amount ${debtTotals[currency] > 0 ? 'good' : debtTotals[currency] < 0 ? 'negative' : ''}">${fmt(Math.abs(debtTotals[currency]), currency)} ${currency}</strong>
+        <div class="controls"><button class="primary" onclick="showDebtCurrency('${currency}')">عرض الديون</button></div>
+      </div>
+    </div>
   `).join('');
 }
 
@@ -347,6 +355,17 @@ function renderDebts() {
 function showDebtHistory(personId) {
   document.getElementById('debtHistoryPerson').value = personId;
   document.getElementById('debtHistoryCurrency').value = '';
+  renderDebtHistory();
+  const title = document.getElementById('debtHistoryTitle');
+  title.focus?.({ preventScroll: true });
+  title.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+
+function showDebtCurrency(currency) {
+  if (!CURRENCIES.includes(currency)) return;
+  tab('debts');
+  document.getElementById('debtHistoryPerson').value = '';
+  document.getElementById('debtHistoryCurrency').value = currency;
   renderDebtHistory();
   const title = document.getElementById('debtHistoryTitle');
   title.focus?.({ preventScroll: true });
@@ -1236,3 +1255,4 @@ setInterval(() => { if (cloud && !document.hidden && !busy) reload().catch(error
     msg(error.message);
   }
 })();
+

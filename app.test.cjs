@@ -410,6 +410,31 @@ test('debt history shows running balances for each person and currency, includin
   assert.match(list.innerHTML, /ماكو حركات ديون بعد/);
 });
 
+test('where my money lists friend debts by currency and opens only that currency debt history', async () => {
+  const d = device();
+  d.context.fixture = {
+    accounts: [{ id: 'cash', name: 'كاش أردني', currency: 'JOD', opening_balance: 25 }],
+    debt_people: [{ id: 'ali', name: 'علي' }, { id: 'hakam', name: 'حكم' }],
+    debt_entries: [
+      { id: 'jod-debt', person_id: 'ali', currency: 'JOD', direction: 'owed_to_me', amount: 12.5, occurred_on: '2026-11-28', note: 'دين أردني' },
+      { id: 'iqd-debt', person_id: 'hakam', currency: 'IQD', direction: 'i_owe', amount: 30000, occurred_on: '2026-11-28', note: 'دين عراقي' }
+    ]
+  };
+  d.context.mockClient = { async rpc() { return { data: structuredClone(d.context.fixture) }; } };
+  await d.run("client=mockClient;activate({user:{id:'user',email:'test@example.com'}})");
+
+  const wallet = d.nodes.get('accountList').innerHTML;
+  assert.equal((wallet.match(/🤝 ديون الشباب/g) || []).length, 3);
+  assert.match(wallet, /إلك[\s\S]*12\.50 JOD/);
+  assert.match(wallet, /عليك[\s\S]*30,000 IQD/);
+
+  d.run("showDebtCurrency('JOD')");
+  assert.equal(d.nodes.get('debtHistoryPerson').value, '');
+  assert.equal(d.nodes.get('debtHistoryCurrency').value, 'JOD');
+  assert.match(d.nodes.get('debtList').innerHTML, /دين أردني/);
+  assert.doesNotMatch(d.nodes.get('debtList').innerHTML, /دين عراقي/);
+});
+
 test('cloud settlement retries use the same ID and refresh the wallet snapshot', async () => {
   const d = device();
   const date = '2026-11-11';
@@ -560,4 +585,5 @@ test('unlinked spending counts in reports without changing a wallet balance', as
   assert.equal(d.run('state.entries[0].currency'), 'JOD');
   assert.equal(d.run('bal(state.accounts[0])'), 90);
 });
+
 
