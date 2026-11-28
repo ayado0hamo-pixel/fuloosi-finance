@@ -144,7 +144,6 @@ function render() {
 }
 
 function renderAccounts() {
-  const debtTotals = FuloosiCore.debtNet(null, state.debt_entries);
   document.getElementById('accountList').innerHTML = CURRENCIES.map(currency => `
     <h3>${labels[currency]}</h3>
     ${state.accounts.filter(account => account.currency === currency).map(account => {
@@ -163,13 +162,19 @@ function renderAccounts() {
       </div>
       `;
     }).join('') || '<small>لا توجد حسابات بهذه العملة</small>'}
-    <div class="item debt-wallet-row">
-      <div><b>🤝 ديون الشباب</b><br><small>${currency} · ${debtTotals[currency] > 0 ? 'إلك' : debtTotals[currency] < 0 ? 'عليك' : 'ماكو دين مفتوح'}</small></div>
-      <div style="text-align:left">
-        <strong class="amount ${debtTotals[currency] > 0 ? 'good' : debtTotals[currency] < 0 ? 'negative' : ''}">${fmt(Math.abs(debtTotals[currency]), currency)} ${currency}</strong>
-        <div class="controls"><button class="primary" onclick="showDebtCurrency('${currency}')">عرض الديون</button></div>
+    ${state.debt_people.map(person => {
+      const debt = FuloosiCore.debtNet(person.id, state.debt_entries)[currency];
+      if (!debt) return '';
+      return `
+      <div class="item debt-wallet-row">
+        <div><b>🤝 ${escapeHtml(person.name)}</b><br><small>${currency} · ${debt > 0 ? 'إلك' : 'عليك'}</small></div>
+        <div style="text-align:left">
+          <strong class="amount ${debt > 0 ? 'good' : 'negative'}">${fmt(Math.abs(debt), currency)} ${currency}</strong>
+          <div class="controls"><button class="primary" onclick="showDebtPersonCurrency('${person.id}', '${currency}')">عرض الدين</button></div>
+        </div>
       </div>
-    </div>
+      `;
+    }).join('')}
   `).join('');
 }
 
@@ -365,6 +370,17 @@ function showDebtCurrency(currency) {
   if (!CURRENCIES.includes(currency)) return;
   tab('debts');
   document.getElementById('debtHistoryPerson').value = '';
+  document.getElementById('debtHistoryCurrency').value = currency;
+  renderDebtHistory();
+  const title = document.getElementById('debtHistoryTitle');
+  title.focus?.({ preventScroll: true });
+  title.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+
+function showDebtPersonCurrency(personId, currency) {
+  if (!state.debt_people.some(person => person.id === personId) || !CURRENCIES.includes(currency)) return;
+  tab('debts');
+  document.getElementById('debtHistoryPerson').value = personId;
   document.getElementById('debtHistoryCurrency').value = currency;
   renderDebtHistory();
   const title = document.getElementById('debtHistoryTitle');

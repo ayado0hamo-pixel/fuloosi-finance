@@ -410,7 +410,7 @@ test('debt history shows running balances for each person and currency, includin
   assert.match(list.innerHTML, /ماكو حركات ديون بعد/);
 });
 
-test('where my money lists friend debts by currency and opens only that currency debt history', async () => {
+test('where my money lists each friend under the matching currency and opens only that person debt history', async () => {
   const d = device();
   d.context.fixture = {
     accounts: [{ id: 'cash', name: 'كاش أردني', currency: 'JOD', opening_balance: 25 }],
@@ -424,12 +424,13 @@ test('where my money lists friend debts by currency and opens only that currency
   await d.run("client=mockClient;activate({user:{id:'user',email:'test@example.com'}})");
 
   const wallet = d.nodes.get('accountList').innerHTML;
-  assert.equal((wallet.match(/🤝 ديون الشباب/g) || []).length, 3);
-  assert.match(wallet, /إلك[\s\S]*12\.50 JOD/);
-  assert.match(wallet, /عليك[\s\S]*30,000 IQD/);
+  assert.equal((wallet.match(/class="item debt-wallet-row"/g) || []).length, 2);
+  assert.doesNotMatch(wallet, /🤝 ديون الشباب/);
+  assert.match(wallet, /🤝 علي[\s\S]*JOD · إلك[\s\S]*12\.50 JOD/);
+  assert.match(wallet, /🤝 حكم[\s\S]*IQD · عليك[\s\S]*30,000 IQD/);
 
-  d.run("showDebtCurrency('JOD')");
-  assert.equal(d.nodes.get('debtHistoryPerson').value, '');
+  d.run("showDebtPersonCurrency('ali', 'JOD')");
+  assert.equal(d.nodes.get('debtHistoryPerson').value, 'ali');
   assert.equal(d.nodes.get('debtHistoryCurrency').value, 'JOD');
   assert.match(d.nodes.get('debtList').innerHTML, /دين أردني/);
   assert.doesNotMatch(d.nodes.get('debtList').innerHTML, /دين عراقي/);
