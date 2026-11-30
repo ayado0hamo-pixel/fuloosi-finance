@@ -15,8 +15,10 @@
   const table = (name, columns, rows, options = {}) => ({ name, columns, rows, ...options });
   const byDate = (a, b) => b.occurred_on.localeCompare(a.occurred_on);
 
-  function build(state, month, today) {
+  function build(state, month, today, options = {}) {
     if (month && !monthPattern.test(month)) throw Error('اختار شهر صالح للتصدير.');
+    const reportType = options.type || 'full';
+    if (!['full', 'debt_person'].includes(reportType)) throw Error('نوع التقرير غير صالح.');
     const { accounts, entries, transfers, debt_people, debt_entries, settings } = state;
     const accountById = new Map(accounts.map(account => [account.id, account]));
     const personById = new Map(debt_people.map(person => [person.id, person]));
@@ -87,12 +89,12 @@
       table('التحويلات', [dateColumn, ['من حساب', 21], ['المبلغ الخارج', 16, 'number'], currencyColumn, ['إلى حساب', 21], ['المبلغ الداخل', 16, 'number'], currencyColumn, noteColumn], transferRows)
     ];
 
-    const personDebtTables = debt_people.flatMap(person => {
+    const makePersonDebtTables = (person, alwaysInclude = false) => {
       const history = core.debtHistory(debt_entries, person.id);
       const periodHistory = history.filter(({ entry }) => inPeriod(entry));
       const net = core.debtNet(person.id, debt_entries);
       const hasOpenDebt = currencies.some(currency => net[currency]);
-      if (!periodHistory.length && !hasOpenDebt) return [];
+      if (!alwaysInclude && !periodHistory.length && !hasOpenDebt) return [];
 
       const usedCurrencies = currencies.filter(currency =>
         net[currency] || history.some(({ entry }) => entry.currency === currency));
@@ -115,12 +117,32 @@
         table(`دين ${person.name} — الحركات`, [dateColumn, ['النوع', 19], ['مبلغ الحركة', 17, 'number'], currencyColumn,
           ['الرصيد بعدها', 19, 'number'], ['حساب التسديد', 22], noteColumn], movementRows)
       ];
-    });
+    };
+
+    const personDebtTables = debt_people.flatMap(person => makePersonDebtTables(person));
+
+    if (reportType === 'debt_person') {
+      const person = debt_people.find(item => item.id === options.debtPersonId);
+      if (!person) throw Error('اختار شخصاً موجوداً لتصدير دينه.');
+      const safeName = person.name.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-');
+      const selectedTables = makePersonDebtTables(person, true);
+      return {
+        title: `تقرير دين ${person.name}`,
+        period: month || 'كل السجل',
+        stamp: today,
+        fileBase: `fuloosi-debt-${safeName || person.id}`,
+        rates: `1 USD = ${settings.iqd_per_usd} IQD = ${settings.jod_per_usd} JOD`,
+        context: 'هذا الملف خاص بهذا الشخص فقط. الرصيد حالي وقت التصدير، والحركات حسب الفترة المختارة.',
+        tables: selectedTables,
+        pdfTables: selectedTables
+      };
+    }
 
     return {
       title: 'تقرير فلوسي',
       period: month || 'كل السجل',
       stamp: today,
+      fileBase: 'fuloosi',
       rates: `1 USD = ${settings.iqd_per_usd} IQD = ${settings.jod_per_usd} JOD`,
       context: 'الأرصدة الحالية وقت التصدير، والحركات حسب الفترة المختارة. الميزانية وأسعار الصرف حسب الإعدادات الحالية.',
       tables: [
@@ -321,4 +343,5 @@
   if (typeof module !== 'undefined') module.exports = api;
   else root.FuloosiReports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
 

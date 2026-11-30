@@ -206,6 +206,8 @@
     <p><button onclick="saveSettings()">حفظ الإعدادات المالية</button></p>
     <h3>تصدير التقارير</h3>
     <div class="fields">
+      <div><label for="reportType">محتوى التقرير</label><select id="reportType" onchange="updateReportType()"><option value="full">التقرير الكامل</option><option value="debt_person">دين شخص واحد</option></select></div>
+      <div id="reportPersonField" class="hide"><label for="reportPerson">الشخص</label><select id="reportPerson"></select></div>
       <div><label for="reportPeriod">فترة التقرير</label><select id="reportPeriod" onchange="updateReportPeriod()"><option value="all">كل السجل</option><option value="month">شهر معيّن</option></select></div>
       <div id="reportMonthField" class="hide"><label for="reportMonth">الشهر</label><input id="reportMonth" type="month" placeholder="YYYY-MM"></div>
     </div>
@@ -236,8 +238,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" defer></script>
   <script src="config.js?v=20261111-3" defer></script>
   <script src="core.js?v=20261123-1" defer></script>
-  <script src="reports.js?v=20261120-1" defer></script>
-  <script src="app.js?v=20261128-2" defer></script>
+  <script src="reports.js?v=20261201-1" defer></script>
+  <script src="app.js?v=20261201-1" defer></script>
 </body>
 </html>
 

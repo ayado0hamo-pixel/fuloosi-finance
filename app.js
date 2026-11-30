@@ -354,7 +354,17 @@ function renderDebts() {
   const selectedHistoryPerson = personFilter.value;
   personFilter.innerHTML = '<option value="">الكل</option>' + options;
   personFilter.value = state.debt_people.some(person => person.id === selectedHistoryPerson) ? selectedHistoryPerson : '';
+  renderReportPeople();
   renderDebtHistory();
+}
+
+function renderReportPeople() {
+  const select = document.getElementById('reportPerson');
+  const selected = select.value;
+  select.innerHTML = state.debt_people.map(person => `<option value="${person.id}">${escapeHtml(person.name)}</option>`).join('');
+  select.value = state.debt_people.some(person => person.id === selected)
+    ? selected
+    : (state.debt_people[0]?.id || '');
 }
 
 function showDebtHistory(personId) {
@@ -922,6 +932,13 @@ function updateReportPeriod() {
   if (isMonth && !input.value) input.value = thisMonth();
 }
 
+function updateReportType() {
+  const personOnly = document.getElementById('reportType').value === 'debt_person';
+  document.getElementById('reportPersonField').classList.toggle('hide', !personOnly);
+  if (personOnly) renderReportPeople();
+  clearReportDownload();
+}
+
 function clearReportDownload() {
   if (reportUrl) {
     URL.revokeObjectURL(reportUrl);
@@ -947,6 +964,9 @@ async function loadReportLibrary(format) {
 async function exportReport(extension) {
   const format = reportFormats[extension];
   if (!format) throw Error('صيغة التصدير غير متاحة.');
+  const reportType = document.getElementById('reportType').value || 'full';
+  const debtPersonId = reportType === 'debt_person' ? document.getElementById('reportPerson').value : '';
+  if (reportType === 'debt_person' && !debtPersonId) throw Error('اختار الشخص المراد تصدير دينه.');
   const month = document.getElementById('reportPeriod').value === 'month' ? document.getElementById('reportMonth').value : '';
   if (!month && document.getElementById('reportPeriod').value === 'month') throw Error('اختار الشهر أولاً.');
   const status = document.getElementById('reportStatus');
@@ -962,7 +982,7 @@ async function exportReport(extension) {
     } else if (storageBroken) {
       throw Error('تعذر قراءة البيانات المحلية.');
     }
-    const report = FuloosiReports.build(state, month, today());
+    const report = FuloosiReports.build(state, month, today(), { type: reportType, debtPersonId });
     const library = await loadReportLibrary(format);
     if (version !== epoch) return;
     const bytes = extension === 'xlsx'
@@ -972,7 +992,7 @@ async function exportReport(extension) {
     reportUrl = URL.createObjectURL(new Blob([bytes], { type: format.mime }));
     const link = document.getElementById('reportDownload');
     link.href = reportUrl;
-    link.download = `fuloosi-${month || 'all'}-${report.stamp}.${extension}`;
+    link.download = `${report.fileBase || 'fuloosi'}-${month || 'all'}-${report.stamp}.${extension}`;
     link.textContent = `تنزيل ${format.label}`;
     document.getElementById('reportDownloadBox').classList.remove('hide');
     status.textContent = `ملف ${format.label} جاهز.`;
@@ -1223,6 +1243,7 @@ Object.assign(window, {
   cancelDebtEdit,
   suggestTransferAmount,
   updateReportPeriod,
+  updateReportType,
   exportData,
   importData
 });
