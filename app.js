@@ -103,23 +103,38 @@ function bal(account) {
   return FuloosiCore.balance(account, state.entries, state.transfers, state.debt_entries);
 }
 
+function debtIsFrozen(person, currency) {
+  return Array.isArray(person?.frozen_currencies) && person.frozen_currencies.includes(currency);
+}
+
 function render() {
-  const sums = Object.fromEntries(CURRENCIES.map(currency => [
+  const fullSums = Object.fromEntries(CURRENCIES.map(currency => [
     currency,
     state.accounts.filter(account => account.currency === currency).reduce((sum, account) => sum + bal(account), 0)
   ]));
-  const debts = Object.fromEntries(CURRENCIES.map(currency => [currency, { receivable: 0, payable: 0 }]));
+  const sums = Object.fromEntries(CURRENCIES.map(currency => [
+    currency,
+    state.accounts.filter(account => account.currency === currency && !account.is_frozen).reduce((sum, account) => sum + bal(account), 0)
+  ]));
+  const emptyDebts = () => Object.fromEntries(CURRENCIES.map(currency => [currency, { receivable: 0, payable: 0 }]));
+  const fullDebts = emptyDebts();
+  const debts = emptyDebts();
   for (const person of state.debt_people) {
     const net = FuloosiCore.debtNet(person.id, state.debt_entries);
     for (const currency of CURRENCIES) {
-      if (net[currency] > 0) debts[currency].receivable += net[currency];
-      else if (net[currency] < 0) debts[currency].payable += Math.abs(net[currency]);
+      if (net[currency] > 0) fullDebts[currency].receivable += net[currency];
+      else if (net[currency] < 0) fullDebts[currency].payable += Math.abs(net[currency]);
+      if (!debtIsFrozen(person, currency)) {
+        if (net[currency] > 0) debts[currency].receivable += net[currency];
+        else if (net[currency] < 0) debts[currency].payable += Math.abs(net[currency]);
+      }
     }
   }
   for (const currency of CURRENCIES) {
     const receivable = debts[currency].receivable;
     const payable = debts[currency].payable;
     const net = sums[currency] + receivable - payable;
+    const fullNet = fullSums[currency] + fullDebts[currency].receivable - fullDebts[currency].payable;
     document.getElementById(`accountCount-${currency}`).textContent = state.accounts.filter(account => account.currency === currency).length;
     document.getElementById(`wallet-${currency}`).textContent = fmt(sums[currency], currency);
     document.getElementById(`receivable-${currency}`).textContent = (receivable ? '+' : '') + fmt(receivable, currency);
@@ -127,9 +142,38 @@ function render() {
     const netElement = document.getElementById(`net-${currency}`);
     netElement.textContent = fmt(net, currency) + ' ' + currency;
     netElement.classList.toggle('negative', net < 0);
+    const walletWithFrozen = document.getElementById(`walletWithFrozen-${currency}`);
+    const walletDiffers = fullSums[currency] !== sums[currency];
+    walletWithFrozen.textContent = walletDiffers ? `مع المجمّد: ${fmt(fullSums[currency], currency)} ${currency}` : '';
+    walletWithFrozen.classList.toggle('hide', !walletDiffers);
+    const netWithFrozen = document.getElementById(`netWithFrozen-${currency}`);
+    const netDiffers = fullNet !== net;
+    netWithFrozen.textContent = netDiffers ? `مع المجمّد: ${fmt(fullNet, currency)} ${currency}` : '';
+    netWithFrozen.classList.toggle('hide', !netDiffers);
   }
 
   const settings = state.settings;
+  const toUsd = amounts => amounts.USD + amounts.IQD / num(settings.iqd_per_usd) + amounts.JOD / num(settings.jod_per_usd);
+  const walletTotal = toUsd(sums);
+  const fullWalletTotal = toUsd(fullSums);
+  const debtAmounts = Object.fromEntries(CURRENCIES.map(currency => [currency, debts[currency].receivable - debts[currency].payable]));
+  const fullDebtAmounts = Object.fromEntries(CURRENCIES.map(currency => [currency, fullDebts[currency].receivable - fullDebts[currency].payable]));
+  const netTotal = walletTotal + toUsd(debtAmounts);
+  const fullNetTotal = fullWalletTotal + toUsd(fullDebtAmounts);
+  for (const [id, amount] of [['total', walletTotal], ['totalAfterDebts', netTotal]]) {
+    const element = document.getElementById(id);
+    element.textContent = fmt(amount, 'USD') + ' USD';
+    element.classList.toggle('negative', amount < 0);
+    const iqdEquivalent = document.getElementById(id + 'Iqd');
+    iqdEquivalent.textContent = '≈ ' + fmt(amount * num(settings.iqd_per_usd), 'IQD') + ' IQD';
+    iqdEquivalent.classList.toggle('negative', amount < 0);
+  }
+  const totalWithFrozen = document.getElementById('totalWithFrozen');
+  totalWithFrozen.textContent = `مع المجمّد: ${fmt(fullWalletTotal, 'USD')} USD`;
+  totalWithFrozen.classList.toggle('hide', fullWalletTotal === walletTotal);
+  const totalAfterDebtsWithFrozen = document.getElementById('totalAfterDebtsWithFrozen');
+  totalAfterDebtsWithFrozen.textContent = `مع المجمّد: ${fmt(fullNetTotal, 'USD')} USD`;
+  totalAfterDebtsWithFrozen.classList.toggle('hide', fullNetTotal === netTotal);
   document.getElementById('ratesText').textContent = `1 USD = ${settings.iqd_per_usd} IQD = ${settings.jod_per_usd} JOD`;
   if (!settingsDirty) {
     document.getElementById('iqdRate').value = settings.iqd_per_usd;
@@ -152,11 +196,12 @@ function renderAccounts() {
       const amount = bal(account);
       const formatted = fmt(amount, currency);
       return `
-      <div class="item">
-        <div><b>${escapeHtml(account.name)}</b><br><small>${currency}</small></div>
+      <div class="item ${account.is_frozen ? 'frozen' : ''}">
+        <div><b>${escapeHtml(account.name)}</b><br><small>${currency}</small>${account.is_frozen ? '<br><span class="frozen-badge">❄️ مجمّد</span>' : ''}</div>
         <div style="text-align:left">
           <button type="button" class="amount balance-button ${amount < 0 ? 'negative' : ''}" onclick="showBalanceForm('${account.id}')" aria-label="تعديل رصيد ${escapeHtml(account.name)}، ${formatted} ${currency}">${formatted}</button>
           <div class="controls">
+            <button class="${account.is_frozen ? 'primary' : ''}" onclick="toggleAccountFreeze('${account.id}')">${account.is_frozen ? 'إلغاء التجميد' : 'تجميد'}</button>
             <button onclick="showAccountForm('${account.id}')">تعديل</button>
             <button class="danger" onclick="deleteAccount('${account.id}')">حذف</button>
           </div>
@@ -167,12 +212,13 @@ function renderAccounts() {
     ${state.debt_people.map(person => {
       const debt = FuloosiCore.debtNet(person.id, state.debt_entries)[currency];
       if (!debt) return '';
+      const frozen = debtIsFrozen(person, currency);
       return `
-      <div class="item debt-wallet-row">
-        <div><b>🤝 ${escapeHtml(person.name)}</b><br><small>${currency} · ${debt > 0 ? 'إلك' : 'عليك'}</small></div>
+      <div class="item debt-wallet-row ${frozen ? 'frozen' : ''}">
+        <div><b>🤝 ${escapeHtml(person.name)}</b><br><small>${currency} · ${debt > 0 ? 'إلك' : 'عليك'}</small>${frozen ? '<br><span class="frozen-badge">❄️ مجمّد</span>' : ''}</div>
         <div style="text-align:left">
           <strong class="amount ${debt > 0 ? 'good' : 'negative'}">${fmt(Math.abs(debt), currency)} ${currency}</strong>
-          <div class="controls"><button class="primary" onclick="showDebtPersonCurrency('${person.id}', '${currency}')">عرض الدين</button></div>
+          <div class="controls"><button class="${frozen ? 'primary' : ''}" onclick="toggleDebtFreeze('${person.id}', '${currency}')">${frozen ? 'إلغاء التجميد' : 'تجميد'}</button><button class="primary" onclick="showDebtPersonCurrency('${person.id}', '${currency}')">عرض الدين</button></div>
         </div>
       </div>
       `;
@@ -327,18 +373,24 @@ function renderStats() {
 }
 
 function renderDebts() {
-  const totals = FuloosiCore.debtNet(null, state.debt_entries);
+  const fullTotals = FuloosiCore.debtNet(null, state.debt_entries);
+  const totals = Object.fromEntries(CURRENCIES.map(currency => [currency, 0]));
+  for (const person of state.debt_people) {
+    const net = FuloosiCore.debtNet(person.id, state.debt_entries);
+    for (const currency of CURRENCIES) if (!debtIsFrozen(person, currency)) totals[currency] += net[currency];
+  }
   document.getElementById('debtSummary').innerHTML = CURRENCIES.map(currency => `
-    <div class="tile"><small>صافي الديون ${currency}</small><strong class="${totals[currency] < 0 ? 'negative' : 'good'}">${fmt(totals[currency], currency)}</strong>${totals[currency] ? `<small>${totals[currency] > 0 ? 'إلك' : 'عليك'}</small>` : ''}</div>
+    <div class="tile"><small>صافي الديون ${currency}</small><strong class="${totals[currency] < 0 ? 'negative' : 'good'}">${fmt(totals[currency], currency)}</strong>${totals[currency] ? `<small>${totals[currency] > 0 ? 'إلك' : 'عليك'}</small>` : ''}${totals[currency] !== fullTotals[currency] ? `<small class="frozen-inline">مع المجمّد: ${fmt(fullTotals[currency], currency)} ${currency}</small>` : ''}</div>
   `).join('');
 
   document.getElementById('personList').innerHTML = state.debt_people.length ? state.debt_people.map(person => {
     const net = FuloosiCore.debtNet(person.id, state.debt_entries);
     return `
       <div class="item">
-        <div><b>${escapeHtml(person.name)}</b><div class="debt-chips">${CURRENCIES.filter(currency => net[currency]).map(currency => `<span class="chip ${net[currency] < 0 ? 'negative' : 'good'}">${net[currency] >= 0 ? 'إلك' : 'عليك'} ${fmt(Math.abs(net[currency]), currency)} ${currency}</span>`).join('') || '<span class="chip">ماكو دين مفتوح</span>'}</div></div>
+        <div><b>${escapeHtml(person.name)}</b><div class="debt-chips">${CURRENCIES.filter(currency => net[currency]).map(currency => `<span class="chip ${net[currency] < 0 ? 'negative' : 'good'}">${debtIsFrozen(person, currency) ? '❄️ مجمّد · ' : ''}${net[currency] >= 0 ? 'إلك' : 'عليك'} ${fmt(Math.abs(net[currency]), currency)} ${currency}</span>`).join('') || '<span class="chip">ماكو دين مفتوح</span>'}</div></div>
         <div class="controls">
           <button onclick="showDebtHistory('${person.id}')">كشف الحركات</button>
+          ${CURRENCIES.filter(currency => net[currency]).map(currency => `<button class="${debtIsFrozen(person, currency) ? 'primary' : ''}" onclick="toggleDebtFreeze('${person.id}', '${currency}')">${debtIsFrozen(person, currency) ? 'إلغاء تجميد' : 'تجميد'} ${currency}</button>`).join('')}
           ${CURRENCIES.filter(currency => net[currency]).map(currency => `<button class="primary" onclick="showSettlementForm('${person.id}', '${currency}')">تسديد ${currency}</button>`).join('')}
           <button onclick="showPersonForm('${person.id}')">تعديل الاسم</button><button class="danger" onclick="deletePerson('${person.id}')">حذف</button>
         </div>
@@ -467,7 +519,7 @@ async function updateRow(table, id, object, revision) {
     localMutation(next => {
       const index = next[table].findIndex(row => row.id === id);
       if (index < 0) throw Error('السجل غير موجود');
-      next[table][index] = object;
+      next[table][index] = { ...next[table][index], ...object };
     });
   }
 }
@@ -573,7 +625,8 @@ async function saveAccount() {
   if (!name || !Number.isFinite(opening_balance) || Math.abs(opening_balance) > 1e12) throw Error('أدخل اسم ورصيد صحيح');
   const duplicateMessage = `هذا الاسم موجود بحساب عملته ${currency}`;
   if (!cloud && state.accounts.some(account => account.name === name && account.currency === currency && account.id !== accountEditId)) throw Error(duplicateMessage);
-  const object = { id: accountEditId || uid(), name, currency, opening_balance };
+  const existing = state.accounts.find(account => account.id === accountEditId);
+  const object = { id: accountEditId || uid(), name, currency, opening_balance, is_frozen: Boolean(existing?.is_frozen) };
   try {
     if (accountEditId) await updateRow('accounts', accountEditId, object, accountRevision);
     else await insertRow('accounts', object);
@@ -593,6 +646,13 @@ async function deleteAccount(id) {
   const account = state.accounts.find(row => row.id === id);
   if (!account) return;
   await removeRow('accounts', id, account.revision);
+  await reload({ fresh: true });
+}
+
+async function toggleAccountFreeze(id) {
+  const account = state.accounts.find(row => row.id === id);
+  if (!account) return;
+  await updateRow('accounts', id, { is_frozen: !account.is_frozen }, account.revision);
   await reload({ fresh: true });
 }
 
@@ -760,7 +820,7 @@ async function savePerson() {
   if (!cloud && state.debt_people.some(person => person.name === name && person.id !== personEditId)) throw Error('هذا الاسم موجود');
   const existing = state.debt_people.find(person => person.id === personEditId);
   if (personEditId && !existing) throw Error('انحذف هذا الاسم. حدّث قائمة الأسماء.');
-  const object = { id: personEditId || uid(), name, created_at: existing?.created_at ?? new Date().toISOString() };
+  const object = { id: personEditId || uid(), name, frozen_currencies: existing?.frozen_currencies || [], created_at: existing?.created_at ?? new Date().toISOString() };
   try {
     if (personEditId) await updateRow('debt_people', personEditId, object, personRevision);
     else await insertRow('debt_people', object);
@@ -780,6 +840,17 @@ async function deletePerson(id) {
   if (!person) return;
   await removeRow('debt_people', id, person.revision);
   if (personEditId === id) hidePersonForm();
+  await reload({ fresh: true });
+}
+
+async function toggleDebtFreeze(personId, currency) {
+  if (!CURRENCIES.includes(currency)) return;
+  const person = state.debt_people.find(row => row.id === personId);
+  if (!person) return;
+  const frozen = new Set(person.frozen_currencies || []);
+  if (frozen.has(currency)) frozen.delete(currency);
+  else frozen.add(currency);
+  await updateRow('debt_people', personId, { frozen_currencies: CURRENCIES.filter(code => frozen.has(code)) }, person.revision);
   await reload({ fresh: true });
 }
 
@@ -1215,8 +1286,8 @@ async function migrateLocal() {
 }
 
 const protectedActions = {
-  saveAccount, saveAccountBalance, deleteAccount, saveEntry, deleteEntry, saveBudget, deleteBudget,
-  saveTransfer, deleteTransfer, savePerson, deletePerson, saveDebtEntry, saveDebtSettlement, deleteDebtEntry, saveSettings,
+  saveAccount, saveAccountBalance, deleteAccount, toggleAccountFreeze, saveEntry, deleteEntry, saveBudget, deleteBudget,
+  saveTransfer, deleteTransfer, savePerson, deletePerson, toggleDebtFreeze, saveDebtEntry, saveDebtSettlement, deleteDebtEntry, saveSettings,
   connectCloud, signUp, signIn, signOut, resetPassword, updatePassword, syncNow, migrateLocal, exportReport
 };
 for (const [name, original] of Object.entries(protectedActions)) {

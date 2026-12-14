@@ -46,9 +46,10 @@
 
     const accounts = x.accounts.map(a => {
       if (!uuid.test(a.id) || ids.has(a.id) || typeof a.name !== 'string' || !a.name.trim() || a.name.length > 100 || !currencies.includes(a.currency)) throw Error('بيانات الحساب غير صالحة');
+      if (a.is_frozen != null && typeof a.is_frozen !== 'boolean') throw Error('حالة تجميد الحساب غير صالحة');
       ids.add(a.id);
       money(a.opening_balance);
-      return { id: a.id, name: a.name.trim(), currency: a.currency, opening_balance: Number(a.opening_balance) };
+      return { id: a.id, name: a.name.trim(), currency: a.currency, opening_balance: Number(a.opening_balance), is_frozen: Boolean(a.is_frozen) };
     });
     if (new Set(accounts.map(a => a.currency + '\0' + a.name)).size !== accounts.length) throw Error('يوجد حساب مكرر');
 
@@ -71,8 +72,10 @@
 
     const debt_people = (Array.isArray(x.debt_people) ? x.debt_people : []).map(p => {
       if (!uuid.test(p.id) || personIds.has(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 100) throw Error('بيانات شخص الدين غير صالحة');
+      const frozenCurrencies = p.frozen_currencies == null ? [] : p.frozen_currencies;
+      if (!Array.isArray(frozenCurrencies) || frozenCurrencies.some(currency => !currencies.includes(currency)) || new Set(frozenCurrencies).size !== frozenCurrencies.length) throw Error('حالة تجميد الدين غير صالحة');
       personIds.add(p.id);
-      return { id: p.id, name: p.name.trim(), created_at: p.created_at || new Date().toISOString() };
+      return { id: p.id, name: p.name.trim(), frozen_currencies: [...frozenCurrencies], created_at: p.created_at || new Date().toISOString() };
     });
     if (new Set(debt_people.map(p => p.name)).size !== debt_people.length) throw Error('اسم شخص الدين مكرر');
 
@@ -190,4 +193,5 @@
   root.FuloosiCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
+
 

@@ -18,15 +18,22 @@
     .grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
     .tile{background:#1b2c42;border-radius:14px;padding:16px;min-width:0}
     .tile strong{display:block;font-size:clamp(17px,3vw,27px);overflow-wrap:anywhere;margin:10px 0;color:#5de2b3}
-    .tile small{display:block}.currency-summary{border:1px solid #38506d;padding:16px}
-    .currency-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #344b64;padding-bottom:11px;margin-bottom:5px}
-    .currency-head b{font-size:20px}.currency-head small{direction:ltr}
-    .money-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0}
-    .money-row span{color:#c6d3e1;font-size:14px}.money-row .summary-amount{margin:0;font-size:clamp(16px,2.5vw,22px);direction:ltr;color:#e9f1fa}
+    .tile small{display:block}.currency-summary{border:1px solid #38506d;padding:11px}
+    .currency-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #344b64;padding-bottom:8px;margin-bottom:8px}
+    .currency-head b{font-size:18px}.currency-head small{direction:ltr;font-size:12px}
+    .currency-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    .money-row{display:block;min-width:0;background:#17273b;border-radius:10px;padding:8px}
+    .money-row span{display:block;color:#c6d3e1;font-size:12px;margin-bottom:5px}.money-row .summary-amount{display:block;margin:0;font-size:clamp(14px,2vw,18px);direction:ltr;color:#e9f1fa;overflow-wrap:anywhere}
     .money-row.wallet .summary-amount{color:#5de2b3}.money-row.receivable .summary-amount{color:#64e3ad}.money-row.payable .summary-amount{color:#ff9e9e}
-    .money-row.net{background:linear-gradient(120deg,#173e4c,#14352d);border-radius:12px;margin-top:6px;padding:12px}
+    .money-row.net{background:linear-gradient(120deg,#173e4c,#14352d);border-radius:10px;margin:0;padding:8px}
     .money-row.net span{font-weight:700;color:#e9f1fa}.money-row.net .summary-amount{color:#8ff4c9}
-    .money-row.net .summary-amount.negative{color:#ff9e9e}.wallet-note{display:block;margin-top:13px;color:#b8c7d8}
+    .money-row.net .summary-amount.negative{color:#ff9e9e}.wallet-note{display:block;margin-top:10px;color:#b8c7d8}
+    .frozen-inline{display:block!important;margin-top:6px!important;padding-top:6px;border-top:1px solid #2d4960;color:#b8c7d9!important;font-size:10px!important;direction:ltr}
+    .overall-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+    .total-mini{background:linear-gradient(120deg,#173e4c,#14352d);border-radius:12px;padding:11px;text-align:center;min-width:0}
+    .total-mini small{font-size:12px}.total-mini strong{display:block;color:#8ff4c9;font-size:clamp(17px,3vw,23px);margin:6px 0;direction:ltr;overflow-wrap:anywhere}
+    .total-mini span{display:block;color:#b8d9dc;font-size:13px;font-weight:650;direction:ltr;overflow-wrap:anywhere}
+    .total-mini .with-frozen-total{margin-top:8px;padding:7px 5px;background:#17334a;border-radius:8px;color:#c7d5e5;font-size:11px}
     .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
     button{background:#2b4561;color:white;border:0;border-radius:10px;padding:11px 14px;font-weight:650;cursor:pointer}
     button.primary{background:#0eaa7e;color:#061c18}button.danger{background:#62313e}button:disabled{opacity:.5}
@@ -35,6 +42,7 @@
     .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hide{display:none!important}
     .item{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #2d3e54;padding:12px 0}
     .item:first-child{border-top:0}.amount{font-variant-numeric:tabular-nums;direction:ltr;display:inline-block}
+    .item.frozen{opacity:.82}.frozen-badge{display:inline-block;margin-top:5px;background:#23364d;border:1px solid #54708f;border-radius:20px;padding:3px 8px;color:#b9c9dc;font-size:11px}
     .balance-button{min-height:44px;padding:4px 0;background:transparent;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:4px}
     .debt-wallet-row{margin-top:8px;padding:12px;border:1px solid #31596a;border-radius:12px;background:#172b3b}.debt-wallet-row .controls{justify-content:flex-end;margin-top:7px}
     .negative{color:#ff9e9e!important}.good{color:#64e3ad}.warn{color:#ffd281}
@@ -48,7 +56,9 @@
     .debt-history-row>div{overflow-wrap:anywhere}.debt-history-note,.debt-history-balance{margin-top:4px}
     .debt-history-amounts{text-align:end}.debt-history-balance small{display:block}.debt-history-amounts .controls{justify-content:flex-end;margin-top:8px}
     hr{border:0;border-top:1px solid #34465b;margin:25px 0}
-    @media(max-width:650px){.grid,.grid.two,.wallet-grid{grid-template-columns:1fr}.tile{padding:10px}.tile strong{font-size:16px}.currency-summary{padding:14px}.money-row span{font-size:15px}.money-row .summary-amount{font-size:20px}.fields{grid-template-columns:1fr}section{padding:13px}.tabs button{flex:1 1 30%;padding:10px 6px}}
+    @media(min-width:651px) and (max-width:900px){body{max-width:860px;padding-inline:20px}.wallet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-grid .currency-summary:last-child{grid-column:1/-1}.tabs button{min-height:46px}}
+    @media(max-width:650px){.grid,.grid.two,.wallet-grid{grid-template-columns:1fr}.tile{padding:10px}.tile strong{font-size:16px}.currency-summary{padding:10px}.money-row span{font-size:12px}.money-row .summary-amount{font-size:17px}.overall-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.total-mini{padding:9px 6px}.total-mini strong{font-size:17px}.total-mini span{font-size:11px}.total-mini .with-frozen-total{font-size:10px}.fields{grid-template-columns:1fr}section{padding:13px}.tabs button{flex:1 1 30%;padding:10px 6px;min-height:44px}}
+    @supports(-webkit-touch-callout:none){input,select,textarea{font-size:16px}}
   </style>
 </head>
 <body>
@@ -64,25 +74,29 @@
     <div id="tiles" class="grid wallet-grid">
       <article class="tile currency-summary">
         <div class="currency-head"><b>🇮🇶 عراقي</b><small>IQD · <span id="accountCount-IQD">0</span> حساب</small></div>
-        <div class="money-row wallet"><span>عندي بالمحفظة</span><strong id="wallet-IQD" class="summary-amount">—</strong></div>
+        <div class="currency-values"><div class="money-row wallet"><span>السيولة المتوفرة</span><strong id="wallet-IQD" class="summary-amount">—</strong><small id="walletWithFrozen-IQD" class="frozen-inline hide"></small></div>
         <div class="money-row receivable"><span>إلي عند الناس</span><strong id="receivable-IQD" class="summary-amount">—</strong></div>
         <div class="money-row payable"><span>عليّ للناس</span><strong id="payable-IQD" class="summary-amount">—</strong></div>
-        <div class="money-row net"><span>الصافي بالعراقي</span><strong id="net-IQD" class="summary-amount">—</strong></div>
+        <div class="money-row net"><span>الصافي بالعراقي</span><strong id="net-IQD" class="summary-amount">—</strong><small id="netWithFrozen-IQD" class="frozen-inline hide"></small></div></div>
       </article>
       <article class="tile currency-summary">
         <div class="currency-head"><b>🇯🇴 أردني</b><small>JOD · <span id="accountCount-JOD">0</span> حساب</small></div>
-        <div class="money-row wallet"><span>عندي بالمحفظة</span><strong id="wallet-JOD" class="summary-amount">—</strong></div>
+        <div class="currency-values"><div class="money-row wallet"><span>السيولة المتوفرة</span><strong id="wallet-JOD" class="summary-amount">—</strong><small id="walletWithFrozen-JOD" class="frozen-inline hide"></small></div>
         <div class="money-row receivable"><span>إلي عند الناس</span><strong id="receivable-JOD" class="summary-amount">—</strong></div>
         <div class="money-row payable"><span>عليّ للناس</span><strong id="payable-JOD" class="summary-amount">—</strong></div>
-        <div class="money-row net"><span>الصافي بالأردني</span><strong id="net-JOD" class="summary-amount">—</strong></div>
+        <div class="money-row net"><span>الصافي بالأردني</span><strong id="net-JOD" class="summary-amount">—</strong><small id="netWithFrozen-JOD" class="frozen-inline hide"></small></div></div>
       </article>
       <article class="tile currency-summary">
         <div class="currency-head"><b>🇺🇸 دولار</b><small>USD · <span id="accountCount-USD">0</span> حساب</small></div>
-        <div class="money-row wallet"><span>عندي بالمحفظة</span><strong id="wallet-USD" class="summary-amount">—</strong></div>
+        <div class="currency-values"><div class="money-row wallet"><span>السيولة المتوفرة</span><strong id="wallet-USD" class="summary-amount">—</strong><small id="walletWithFrozen-USD" class="frozen-inline hide"></small></div>
         <div class="money-row receivable"><span>إلي عند الناس</span><strong id="receivable-USD" class="summary-amount">—</strong></div>
         <div class="money-row payable"><span>عليّ للناس</span><strong id="payable-USD" class="summary-amount">—</strong></div>
-        <div class="money-row net"><span>الصافي بالدولار</span><strong id="net-USD" class="summary-amount">—</strong></div>
+        <div class="money-row net"><span>الصافي بالدولار</span><strong id="net-USD" class="summary-amount">—</strong><small id="netWithFrozen-USD" class="frozen-inline hide"></small></div></div>
       </article>
+    </div>
+    <div class="overall-totals">
+      <div class="total-mini"><small>السيولة المتوفرة عندي الآن</small><strong id="total">—</strong><span id="totalIqd">—</span><span id="totalWithFrozen" class="with-frozen-total hide"></span></div>
+      <div class="total-mini"><small>الصافي بعد الديون بدون المجمّد</small><strong id="totalAfterDebts">—</strong><span id="totalAfterDebtsIqd">—</span><span id="totalAfterDebtsWithFrozen" class="with-frozen-total hide"></span></div>
     </div>
     <small class="wallet-note">كل عملة محسوبة وحدها بدون جمعها وتحويلها إلى دولار.</small>
     <small id="ratesText" dir="ltr"></small>
@@ -262,9 +276,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js" defer></script>
   <script src="config.js?v=20261111-3" defer></script>
-  <script src="core.js?v=20261123-1" defer></script>
+  <script src="core.js?v=20261214-2" defer></script>
   <script src="reports.js?v=20261201-1" defer></script>
-  <script src="app.js?v=20261214-1" defer></script>
+  <script src="app.js?v=20261214-3" defer></script>
 </body>
 </html>
 
