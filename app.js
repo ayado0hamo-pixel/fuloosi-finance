@@ -108,26 +108,28 @@ function render() {
     currency,
     state.accounts.filter(account => account.currency === currency).reduce((sum, account) => sum + bal(account), 0)
   ]));
-  document.getElementById('tiles').innerHTML = CURRENCIES.map(currency => `
-    <div class="tile">
-      <small>${labels[currency]}</small>
-      <strong class="${sums[currency] < 0 ? 'negative' : ''}">${fmt(sums[currency], currency)}</strong>
-      <small>${currency} · ${state.accounts.filter(account => account.currency === currency).length} حساب</small>
-    </div>
-  `).join('');
+  const debts = Object.fromEntries(CURRENCIES.map(currency => [currency, { receivable: 0, payable: 0 }]));
+  for (const person of state.debt_people) {
+    const net = FuloosiCore.debtNet(person.id, state.debt_entries);
+    for (const currency of CURRENCIES) {
+      if (net[currency] > 0) debts[currency].receivable += net[currency];
+      else if (net[currency] < 0) debts[currency].payable += Math.abs(net[currency]);
+    }
+  }
+  for (const currency of CURRENCIES) {
+    const receivable = debts[currency].receivable;
+    const payable = debts[currency].payable;
+    const net = sums[currency] + receivable - payable;
+    document.getElementById(`accountCount-${currency}`).textContent = state.accounts.filter(account => account.currency === currency).length;
+    document.getElementById(`wallet-${currency}`).textContent = fmt(sums[currency], currency);
+    document.getElementById(`receivable-${currency}`).textContent = (receivable ? '+' : '') + fmt(receivable, currency);
+    document.getElementById(`payable-${currency}`).textContent = (payable ? '-' : '') + fmt(payable, currency);
+    const netElement = document.getElementById(`net-${currency}`);
+    netElement.textContent = fmt(net, currency) + ' ' + currency;
+    netElement.classList.toggle('negative', net < 0);
+  }
 
   const settings = state.settings;
-  const toUsd = amounts => amounts.USD + amounts.IQD / num(settings.iqd_per_usd) + amounts.JOD / num(settings.jod_per_usd);
-  const walletTotal = toUsd(sums);
-  const netTotal = walletTotal + toUsd(FuloosiCore.debtNet(null, state.debt_entries));
-  for (const [id, amount] of [['total', walletTotal], ['totalAfterDebts', netTotal]]) {
-    const element = document.getElementById(id);
-    element.textContent = fmt(amount, 'USD') + ' USD';
-    element.classList.toggle('negative', amount < 0);
-    const iqdEquivalent = document.getElementById(id + 'Iqd');
-    iqdEquivalent.textContent = '≈ ' + fmt(amount * num(settings.iqd_per_usd), 'IQD') + ' IQD';
-    iqdEquivalent.classList.toggle('negative', amount < 0);
-  }
   document.getElementById('ratesText').textContent = `1 USD = ${settings.iqd_per_usd} IQD = ${settings.jod_per_usd} JOD`;
   if (!settingsDirty) {
     document.getElementById('iqdRate').value = settings.iqd_per_usd;
@@ -1292,4 +1294,5 @@ setInterval(() => { if (cloud && !document.hidden && !busy) reload().catch(error
     msg(error.message);
   }
 })();
+
 
