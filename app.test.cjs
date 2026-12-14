@@ -324,8 +324,8 @@ test('partial receipt and full payment update cash and debt together', async () 
     ]
   };
   d.run('localMutation(next => Object.assign(next, fixture)); render()');
-  const netTotal = d.nodes.get('totalAfterDebts').textContent;
-  const initialCash = d.nodes.get('total').textContent;
+  const netTotal = d.nodes.get('net-JOD').textContent;
+  const initialCash = d.nodes.get('wallet-JOD').textContent;
   assert.notEqual(netTotal, initialCash);
   assert.match(d.nodes.get('personList').innerHTML, /تسديد JOD/);
   d.run("showSettlementForm(fixture.debt_people[0].id, 'JOD')");
@@ -343,8 +343,8 @@ test('partial receipt and full payment update cash and debt together', async () 
   await d.run('saveDebtSettlement()');
   assert.equal(d.run('bal(state.accounts[0])'), 54.25);
   assert.equal(d.run('FuloosiCore.debtNet(null, state.debt_entries).JOD'), 7.75);
-  assert.notEqual(d.nodes.get('total').textContent, initialCash);
-  assert.equal(d.nodes.get('totalAfterDebts').textContent, netTotal);
+  assert.notEqual(d.nodes.get('wallet-JOD').textContent, initialCash);
+  assert.equal(d.nodes.get('net-JOD').textContent, netTotal);
   assert.match(d.nodes.get('entryList').innerHTML, /استلام تسديد دين/);
 
   d.run("showSettlementForm(fixture.debt_people[0].id, 'USD')");
@@ -352,7 +352,7 @@ test('partial receipt and full payment update cash and debt together', async () 
   assert.equal(d.run('bal(state.accounts[1])'), 3);
   assert.equal(d.run('FuloosiCore.debtNet(null, state.debt_entries).USD'), 0);
   assert.doesNotMatch(d.nodes.get('personList').innerHTML, /تسديد USD/);
-  assert.equal(d.nodes.get('totalAfterDebts').textContent, netTotal);
+  assert.equal(d.nodes.get('net-USD').textContent, '3.00 USD');
   assert.equal(d.run('FuloosiCore.monthStats(state, thisMonth()).total_spent_jod'), 0);
 
   const restarted = device(d.storage);
@@ -360,7 +360,7 @@ test('partial receipt and full payment update cash and debt together', async () 
   await restarted.run('deleteDebtEntry(state.debt_entries[3].id)');
   assert.equal(restarted.run('bal(state.accounts[1])'), 5);
   assert.equal(restarted.run('FuloosiCore.debtNet(null, state.debt_entries).USD'), -2);
-  assert.equal(restarted.nodes.get('totalAfterDebts').textContent, netTotal);
+  assert.equal(restarted.nodes.get('net-USD').textContent, '3.00 USD');
   await restarted.run('deleteAccount(state.accounts[0].id)');
   assert.match(restarted.nodes.get('message').textContent, /مرتبط بتسديد/);
 });
@@ -424,7 +424,7 @@ test('where my money lists each friend under the matching currency and opens onl
   await d.run("client=mockClient;activate({user:{id:'user',email:'test@example.com'}})");
 
   const wallet = d.nodes.get('accountList').innerHTML;
-  assert.equal((wallet.match(/class="item debt-wallet-row"/g) || []).length, 2);
+  assert.equal((wallet.match(/class="item debt-wallet-row/g) || []).length, 2);
   assert.doesNotMatch(wallet, /🤝 ديون الشباب/);
   assert.match(wallet, /🤝 علي[\s\S]*JOD · إلك[\s\S]*12\.50 JOD/);
   assert.match(wallet, /🤝 حكم[\s\S]*IQD · عليك[\s\S]*30,000 IQD/);
@@ -536,7 +536,7 @@ test('report actions download the chosen format, use a fresh snapshot and leave 
   assert.equal(link.href, undefined);
 });
 
-test('wallet and after-debt totals show the Iraqi dinar equivalent at the saved rate', async () => {
+test('wallet, receivable, payable and net amounts stay separate for every currency', async () => {
   const d = device();
   const snapshot = {
     accounts: [
@@ -544,21 +544,59 @@ test('wallet and after-debt totals show the Iraqi dinar equivalent at the saved 
       { id: 'jod', currency: 'JOD', opening_balance: 0.709 },
       { id: 'iqd', currency: 'IQD', opening_balance: 1 }
     ],
-    debt_entries: [{ person_id: 'friend', direction: 'i_owe', currency: 'USD', amount: 12, occurred_on: '2026-11-11' }],
+    debt_people: [{ id: 'friend', name: 'Friend' }, { id: 'borrower', name: 'Borrower' }],
+    debt_entries: [
+      { id: 'debt', person_id: 'friend', direction: 'i_owe', currency: 'USD', amount: 12, occurred_on: '2026-11-11' },
+      { id: 'receivable', person_id: 'borrower', direction: 'owed_to_me', currency: 'JOD', amount: 3, occurred_on: '2026-11-11' },
+      { id: 'payable', person_id: 'friend', direction: 'i_owe', currency: 'JOD', amount: 1, occurred_on: '2026-11-11' }
+    ],
     settings: { iqd_per_usd: 1685, jod_per_usd: 0.709, monthly_budget_jod: 600 }
   };
   d.context.mockClient = { async rpc() { return { data: structuredClone(snapshot) }; } };
   await d.run("client=mockClient;activate({user:{id:'user-a',email:'a@example.com'}})");
 
+  assert.equal(d.nodes.get('wallet-IQD').textContent, '1');
+  assert.equal(d.nodes.get('wallet-JOD').textContent, '0.709');
+  assert.equal(d.nodes.get('wallet-USD').textContent, '10.125');
+  assert.equal(d.nodes.get('receivable-USD').textContent, '0.00');
+  assert.equal(d.nodes.get('payable-USD').textContent, '-12.00');
+  assert.equal(d.nodes.get('net-USD').textContent, '-1.875 USD');
+  assert.equal(d.nodes.get('receivable-JOD').textContent, '+3.00');
+  assert.equal(d.nodes.get('payable-JOD').textContent, '-1.00');
+  assert.equal(d.nodes.get('net-JOD').textContent, '2.709 JOD');
   assert.equal(d.nodes.get('total').textContent, '11.126 USD');
-  assert.equal(d.nodes.get('totalIqd').textContent, '≈ 18,746.625 IQD');
-  assert.equal(d.nodes.get('totalAfterDebts').textContent, '-0.874 USD');
-  assert.equal(d.nodes.get('totalAfterDebtsIqd').textContent, '≈ -1,473.375 IQD');
+  assert.equal(d.nodes.get('totalAfterDebts').textContent, '1.946 USD');
 
   snapshot.settings.iqd_per_usd = 1700;
   await d.run('reload()');
-  assert.equal(d.nodes.get('totalIqd').textContent, '≈ 18,913.5 IQD');
-  assert.equal(d.nodes.get('totalAfterDebtsIqd').textContent, '≈ -1,486.5 IQD');
+  assert.equal(d.nodes.get('net-USD').textContent, '-1.875 USD');
+  assert.equal(d.nodes.get('totalAfterDebts').textContent, '1.946 USD');
+  assert.match(d.nodes.get('ratesText').textContent, /1700 IQD/);
+});
+
+test('freezing an account or one person currency excludes it while keeping with-frozen totals', async () => {
+  const d = device();
+  await d.run("insertRow('accounts',{id:'11111111-1111-4111-8111-111111111111',name:'Savings',currency:'JOD',opening_balance:100,is_frozen:false})");
+  await d.run("insertRow('debt_people',{id:'33333333-3333-4333-8333-333333333333',name:'Ali',frozen_currencies:[],created_at:'2026-11-11T00:00:00Z'})");
+  await d.run("insertRow('debt_entries',{id:'44444444-4444-4444-8444-444444444444',person_id:'33333333-3333-4333-8333-333333333333',direction:'owed_to_me',amount:20,currency:'JOD',note:'',occurred_on:'2026-11-11',created_at:'2026-11-11T00:00:00Z'})");
+  d.run('render()');
+  assert.equal(d.nodes.get('wallet-JOD').textContent, '100.00');
+  assert.equal(d.nodes.get('receivable-JOD').textContent, '+20.00');
+
+  await d.run("toggleAccountFreeze('11111111-1111-4111-8111-111111111111')");
+  assert.equal(d.nodes.get('wallet-JOD').textContent, '0.00');
+  assert.equal(d.nodes.get('walletWithFrozen-JOD').textContent, 'مع المجمّد: 100.00 JOD');
+  assert.match(d.nodes.get('totalWithFrozen').textContent, /مع المجمّد:/);
+
+  await d.run("toggleDebtFreeze('33333333-3333-4333-8333-333333333333', 'JOD')");
+  assert.equal(d.nodes.get('receivable-JOD').textContent, '0.00');
+  assert.equal(d.nodes.get('net-JOD').textContent, '0.00 JOD');
+  assert.equal(d.nodes.get('netWithFrozen-JOD').textContent, 'مع المجمّد: 120.00 JOD');
+  assert.match(d.nodes.get('totalAfterDebtsWithFrozen').textContent, /مع المجمّد:/);
+
+  const restarted = device(d.storage);
+  assert.equal(restarted.run('state.accounts[0].is_frozen'), true);
+  assert.equal(restarted.run('JSON.stringify(state.debt_people[0].frozen_currencies)'), '["JOD"]');
 });
 
 test('unlinked spending counts in reports without changing a wallet balance', async () => {
@@ -586,5 +624,6 @@ test('unlinked spending counts in reports without changing a wallet balance', as
   assert.equal(d.run('state.entries[0].currency'), 'JOD');
   assert.equal(d.run('bal(state.accounts[0])'), 90);
 });
+
 
 

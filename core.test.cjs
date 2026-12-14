@@ -21,6 +21,17 @@ test('reject orphaned, duplicate, invalid amount and impossible date backups',()
 test('backup validation retains data and removes untrusted ownership fields',()=>{
  const x=data();x.accounts[0].user_id='other';const y=core.validate(x);assert.equal(y.entries[0].amount,.1);assert.equal(y.accounts[0].user_id,undefined);
 });
+test('backup validation preserves account and per-currency debt freezes',()=>{
+ const x=data();
+ x.accounts[0].is_frozen=true;
+ x.debt_people=[{id:'33333333-3333-4333-8333-333333333333',name:'Ali',frozen_currencies:['JOD','USD']}];
+ x.debt_entries=[];
+ const y=core.validate(x);
+ assert.equal(y.accounts[0].is_frozen,true);
+ assert.deepEqual(y.debt_people[0].frozen_currencies,['JOD','USD']);
+ x.debt_people[0].frozen_currencies=['EUR'];
+ assert.throws(()=>core.validate(x));
+});
 test('only public Supabase keys accepted',()=>{
  const url='https://test.supabase.co',key=role=>'e30.'+Buffer.from(JSON.stringify({role})).toString('base64url')+'.sig';
  assert.equal(core.validConfig(url,key('anon')),true);
@@ -68,3 +79,4 @@ test('debt ledger keeps separate signed totals by currency',()=>{
  ];
  assert.deepEqual(core.debtNet(person,rows),{IQD:-1000,JOD:15,USD:0});
 });
+
